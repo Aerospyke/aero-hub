@@ -29,7 +29,7 @@ Item {
       Layout.column: 1
     }
 
-    VisualizationPanel {
+    VideoFeedPanel {
       Layout.fillWidth: true
       Layout.fillHeight: true
       Layout.row: 0

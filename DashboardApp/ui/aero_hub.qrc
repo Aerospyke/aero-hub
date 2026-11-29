@@ -16,7 +16,7 @@
     <file alias="StatusBar.qml">qml/status_bar.qml</file>
     <file alias="EnvironmentModelPanel.qml">qml/environment_model_panel.qml</file>
     <file alias="HubPanel.qml">qml/hub_panel.qml</file>
-    <file alias="VisualizationPanel.qml">qml/visualization_panel.qml</file>
+    <file alias="VideoFeedPanel.qml">qml/video_feed_panel.qml</file>
     <file alias="TrackingPanel.qml">qml/tracking_panel.qml</file>
     <file alias="AutopilotPanel.qml">qml/autopilot_panel.qml</file>
     <file alias="VehicleDetailWindow.qml">qml/vehicle_detail_window.qml</file>
