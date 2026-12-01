@@ -44,7 +44,7 @@ Item {
       Layout.column: 0
     }
 
-    HighFidelityModelsPanel {
+    MapPanel {
       Layout.fillWidth: true
       Layout.fillHeight: true
       Layout.row: 1

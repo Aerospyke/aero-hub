@@ -85,7 +85,7 @@ Rectangle {
         labels.altitudeBug: 0
         labels.pressure: flight_telemetry.pressure
         labels.pressureMode: flight_telemetry.pressureMode
-        labels.flightMode: root.selectedVehicle.navState
+        labels.flightMode: 0
         labels.speedMode: flight_telemetry.speedMode
         labels.lnav: flight_telemetry.lateralNavigationMode
         labels.vnav: flight_telemetry.verticalNavigationMode

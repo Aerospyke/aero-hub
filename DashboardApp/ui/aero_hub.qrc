@@ -20,6 +20,6 @@
     <file alias="TrackingPanel.qml">qml/tracking_panel.qml</file>
     <file alias="AutopilotPanel.qml">qml/autopilot_panel.qml</file>
     <file alias="VehicleDetailWindow.qml">qml/vehicle_detail_window.qml</file>
-    <file alias="HighFidelityModelsPanel.qml">qml/high_fidelity_models_panel.qml</file>
+    <file alias="MapPanel.qml">qml/map_panel.qml</file>
   </qresource>
 </RCC>
