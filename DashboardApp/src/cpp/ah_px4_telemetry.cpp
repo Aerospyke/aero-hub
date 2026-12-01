@@ -216,6 +216,13 @@ void AhPx4Telemetry::ApplyOdometry(AhPx4OdomSample sample) {
     pitch_deg_ = sample.pitch_deg;
     heading_deg_ = sample.heading_deg;
   }
+
+  if (sample.velocity_valid) {
+    velocity_valid_ = true;
+    ground_speed_mps_ = std::hypot(sample.velocity_north_mps, sample.velocity_east_mps);
+    climb_rate_mps_ = -sample.velocity_down_mps;
+  }
+
   emit odometryChanged();
 }
 

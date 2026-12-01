@@ -26,6 +26,13 @@ class AhPx4Telemetry final : public QObject {
   Q_PROPERTY(double headingDeg READ HeadingDeg NOTIFY odometryChanged)
   Q_PROPERTY(double rollDeg READ RollDeg NOTIFY odometryChanged)
   Q_PROPERTY(double pitchDeg READ PitchDeg NOTIFY odometryChanged)
+
+  /// Speed over the ground in metres per second. Not airspeed: no vehicle has an airspeed sensor yet.
+  Q_PROPERTY(double groundSpeedMps READ GroundSpeedMps NOTIFY odometryChanged)
+  /// Metres per second, positive up.
+  Q_PROPERTY(double climbRateMps READ ClimbRateMps NOTIFY odometryChanged)
+  Q_PROPERTY(bool velocityValid READ VelocityValid NOTIFY odometryChanged)
+
   Q_PROPERTY(bool hasStatus READ HasStatus NOTIFY statusChanged)
   Q_PROPERTY(QString armingState READ ArmingState NOTIFY statusChanged)
   Q_PROPERTY(QString navState READ NavState NOTIFY statusChanged)
@@ -44,26 +51,53 @@ class AhPx4Telemetry final : public QObject {
   explicit AhPx4Telemetry(QString vehicle_namespace, QObject* parent = nullptr);
 
   [[nodiscard]] QString VehicleNamespace() const { return vehicle_namespace_; }
+
   [[nodiscard]] QString LinkState() const { return link_state_; }
+
   [[nodiscard]] bool OdometryFresh() const { return odometry_fresh_; }
+
   [[nodiscard]] bool StatusFresh() const { return status_fresh_; }
+
   [[nodiscard]] bool GpsFresh() const { return gps_fresh_; }
+
   [[nodiscard]] bool HasOdometry() const { return has_odometry_; }
+
   [[nodiscard]] bool PositionValid() const { return position_valid_; }
+
   [[nodiscard]] bool AttitudeValid() const { return attitude_valid_; }
+
   [[nodiscard]] double NorthM() const { return north_m_; }
+
   [[nodiscard]] double EastM() const { return east_m_; }
+
   [[nodiscard]] double DownM() const { return down_m_; }
+
   [[nodiscard]] double HeadingDeg() const { return heading_deg_; }
+
   [[nodiscard]] double RollDeg() const { return roll_deg_; }
+
   [[nodiscard]] double PitchDeg() const { return pitch_deg_; }
+
+  [[nodiscard]] double GroundSpeedMps() const { return ground_speed_mps_; }
+
+  [[nodiscard]] double ClimbRateMps() const { return climb_rate_mps_; }
+
+  [[nodiscard]] bool VelocityValid() const { return velocity_valid_; }
+
   [[nodiscard]] bool HasStatus() const { return has_status_; }
+
   [[nodiscard]] QString ArmingState() const { return arming_state_; }
+
   [[nodiscard]] QString NavState() const { return nav_state_; }
+
   [[nodiscard]] int SystemId() const { return system_id_; }
+
   [[nodiscard]] QString VehicleType() const { return vehicle_type_; }
+
   [[nodiscard]] bool HasGps() const { return has_gps_; }
+
   [[nodiscard]] QString GpsFixType() const { return gps_fix_type_; }
+
   [[nodiscard]] int SatellitesUsed() const { return satellites_used_; }
 
   void ApplyOdometry(AhPx4OdomSample sample);
@@ -111,6 +145,9 @@ class AhPx4Telemetry final : public QObject {
   double heading_deg_ = 0.0;
   double roll_deg_ = 0.0;
   double pitch_deg_ = 0.0;
+  bool velocity_valid_ = false;
+  double ground_speed_mps_ = 0.0;
+  double climb_rate_mps_ = 0.0;
 
   bool has_status_ = false;
   QString arming_state_ = QStringLiteral("—");

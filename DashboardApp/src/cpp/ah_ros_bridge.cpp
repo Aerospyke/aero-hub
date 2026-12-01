@@ -25,6 +25,13 @@ AhPx4OdomSample MakeOdomSample(const px4_msgs::msg::VehicleOdometry& msg) {
   sample.down_m = msg.position[2];
   sample.position_valid = std::isfinite(sample.north_m) && std::isfinite(sample.east_m) && std::isfinite(sample.down_m);
 
+  sample.velocity_north_mps = msg.velocity[0];
+  sample.velocity_east_mps = msg.velocity[1];
+  sample.velocity_down_mps = msg.velocity[2];
+  sample.velocity_valid = msg.velocity_frame == px4_msgs::msg::VehicleOdometry::VELOCITY_FRAME_NED &&
+                          std::isfinite(sample.velocity_north_mps) && std::isfinite(sample.velocity_east_mps) &&
+                          std::isfinite(sample.velocity_down_mps);
+
   AhPx4Attitude attitude;
   sample.attitude_valid = AhPx4AttitudeFromQuaternion(msg.q[0], msg.q[1], msg.q[2], msg.q[3], attitude);
   if (sample.attitude_valid) {

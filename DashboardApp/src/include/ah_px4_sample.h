@@ -18,8 +18,8 @@ inline bool AhPx4AttitudeFromQuaternion(float w, float x, float y, float z, AhPx
   if (!std::isfinite(w) || !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
     return false;
   }
-  const double n2 = static_cast<double>(w) * w + static_cast<double>(x) * x + static_cast<double>(y) * y +
-                    static_cast<double>(z) * z;
+  const double n2 =
+      static_cast<double>(w) * w + static_cast<double>(x) * x + static_cast<double>(y) * y + static_cast<double>(z) * z;
   if (!(n2 > 1e-8)) {
     return false;
   }
@@ -62,6 +62,13 @@ struct AhPx4OdomSample {
   float east_m = 0.f;
   float down_m = 0.f;
   bool position_valid = false;
+
+  /// Velocity in the NED frame, metres per second. Valid only when PX4 labels the frame NED and all three are finite.
+  float velocity_north_mps = 0.f;
+  float velocity_east_mps = 0.f;
+  float velocity_down_mps = 0.f;
+  bool velocity_valid = false;
+
   double roll_deg = 0.0;
   double pitch_deg = 0.0;
   double heading_deg = 0.0;
