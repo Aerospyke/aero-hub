@@ -226,8 +226,8 @@ void AhCoreNode::OnTimer() {
     {
       std::lock_guard<std::mutex> lock(ros_feed_mutex_);
       if (ros_feed_seen_) {
-        status = (std::chrono::steady_clock::now() - ros_feed_last_frame_ < kRosFeedStaleAfter) ? "connected"
-                                                                                                 : "degraded";
+        status =
+            (std::chrono::steady_clock::now() - ros_feed_last_frame_ < kRosFeedStaleAfter) ? "connected" : "degraded";
       }
     }
     last_video_status_ = status;
@@ -376,8 +376,8 @@ void AhCoreNode::OnSelectCamera(const std::shared_ptr<ah_msgs::srv::SelectCamera
 
   if (source != "synthetic" && source != "camera" && source != kVideoSourceRosTopic) {
     response->success = false;
-    response->message = std::string("video_source must be \"synthetic\", \"camera\" or \"") +
-                        kVideoSourceRosTopic + "\"";
+    response->message =
+        std::string("video_source must be \"synthetic\", \"camera\" or \"") + kVideoSourceRosTopic + "\"";
     FillSelectResponse(response);
     return;
   }
@@ -390,7 +390,14 @@ void AhCoreNode::OnSelectCamera(const std::shared_ptr<ah_msgs::srv::SelectCamera
       FillSelectResponse(response);
       return;
     }
-    SubscribeRosFeed(path);
+    try {
+      SubscribeRosFeed(path);
+    } catch (const rclcpp::exceptions::InvalidTopicNameError&) {
+      response->success = false;
+      response->message = std::string("not a valid ROS topic name: ") + path;
+      FillSelectResponse(response);
+      return;
+    }
     {
       std::lock_guard<std::mutex> lock(camera_mutex_);
       camera_capture_.Close();
@@ -513,8 +520,7 @@ std::vector<CameraDevice> AhCoreNode::ListRosFeedTopics() const {
   std::vector<CameraDevice> out;
   const std::string own_output = video_pub_->get_topic_name();
   for (const auto& [name, types] : get_topic_names_and_types()) {
-    if (name == own_output ||
-        std::find(types.begin(), types.end(), kCompressedImageType) == types.end()) {
+    if (name == own_output || std::find(types.begin(), types.end(), kCompressedImageType) == types.end()) {
       continue;
     }
     CameraDevice d;
