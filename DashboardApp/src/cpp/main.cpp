@@ -69,7 +69,6 @@ int main(int argument_count, char* argument_values[]) {
 
   Q_INIT_RESOURCE(QmlFlightInstruments);
 
-
   AhSettings app_settings;
   EnsurePx4MsgsOnAmentPath();
 
@@ -121,8 +120,7 @@ int main(int argument_count, char* argument_values[]) {
       return;
     }
     AhPx4Telemetry* vehicle = it->second;
-    QMetaObject::invokeMethod(
-        vehicle, [vehicle, sample]() { vehicle->ApplyOdometry(sample); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(vehicle, [vehicle, sample]() { vehicle->ApplyOdometry(sample); }, Qt::QueuedConnection);
   };
   hooks.on_px4_status = [px4_by_namespace](const std::string& ns, AhPx4StatusSample sample) {
     const auto it = px4_by_namespace.find(ns);
@@ -130,8 +128,7 @@ int main(int argument_count, char* argument_values[]) {
       return;
     }
     AhPx4Telemetry* vehicle = it->second;
-    QMetaObject::invokeMethod(
-        vehicle, [vehicle, sample]() { vehicle->ApplyStatus(sample); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(vehicle, [vehicle, sample]() { vehicle->ApplyStatus(sample); }, Qt::QueuedConnection);
   };
   hooks.on_px4_gps = [px4_by_namespace](const std::string& ns, AhPx4GpsSample sample) {
     const auto it = px4_by_namespace.find(ns);
@@ -139,8 +136,7 @@ int main(int argument_count, char* argument_values[]) {
       return;
     }
     AhPx4Telemetry* vehicle = it->second;
-    QMetaObject::invokeMethod(
-        vehicle, [vehicle, sample]() { vehicle->ApplyGps(sample); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(vehicle, [vehicle, sample]() { vehicle->ApplyGps(sample); }, Qt::QueuedConnection);
   };
 
   std::vector<std::string> vehicle_namespaces;
@@ -150,7 +146,7 @@ int main(int argument_count, char* argument_values[]) {
   }
   const AhRosBridge RosBridge(app_settings.RosDomainId(), app_settings.RosNamespace().toStdString(),
                               std::move(vehicle_namespaces), std::move(hooks),
-                              app_settings.Core().GetPath("Camera/video_topic"));
+                              app_settings.Core().GetPath("Camera/video_topic"), app_settings.Core().Map().Topic());
   auto* track_controller = new AhTrackController(RosBridge.Node(), QCoreApplication::instance());
   auto* camera_controller = new AhCameraController(RosBridge.Node(), QCoreApplication::instance());
   auto* yolo_controller = new AhYoloController(RosBridge.Node(), QCoreApplication::instance());

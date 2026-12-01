@@ -23,8 +23,7 @@ AhPx4OdomSample MakeOdomSample(const px4_msgs::msg::VehicleOdometry& msg) {
   sample.north_m = msg.position[0];
   sample.east_m = msg.position[1];
   sample.down_m = msg.position[2];
-  sample.position_valid =
-      std::isfinite(sample.north_m) && std::isfinite(sample.east_m) && std::isfinite(sample.down_m);
+  sample.position_valid = std::isfinite(sample.north_m) && std::isfinite(sample.east_m) && std::isfinite(sample.down_m);
 
   AhPx4Attitude attitude;
   sample.attitude_valid = AhPx4AttitudeFromQuaternion(msg.q[0], msg.q[1], msg.q[2], msg.q[3], attitude);
@@ -43,6 +42,15 @@ rclcpp::QoS Px4SensorQos() {
   rclcpp::QoS qos(rclcpp::KeepLast(5));
   qos.best_effort();
   qos.durability_volatile();
+  return qos;
+}
+
+// slam_toolbox publishes the map reliable and transient-local
+// Matching transient_local means AeroHub still receives the last map when it starts late.
+rclcpp::QoS MapQos() {
+  rclcpp::QoS qos(rclcpp::KeepLast(1));
+  qos.reliable();
+  qos.transient_local();
   return qos;
 }
 
@@ -65,13 +73,14 @@ std::vector<std::string> NormalizeVehicleNamespaces(std::vector<std::string> raw
 }  // namespace
 
 AhRosBridge::AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace,
-                         std::vector<std::string> vehicle_namespaces, Hooks hooks,
-                         std::string video_topic)
+                         std::vector<std::string> vehicle_namespaces, Hooks hooks, std::string video_topic,
+                         std::string map_topic)
     : ros_domain_id_(SanitizeDomainId(ros_domain_id)),
       ros_namespace_(ah::SanitizeNamespace(std::move(ros_namespace))),
       vehicle_namespaces_(NormalizeVehicleNamespaces(std::move(vehicle_namespaces))),
       hooks_(std::move(hooks)),
-      video_topic_(video_topic.empty() ? std::string(ah_ros_names::VideoCompressedTopic) : std::move(video_topic)) {
+      video_topic_(video_topic.empty() ? std::string(ah_ros_names::VideoCompressedTopic) : std::move(video_topic)),
+      map_topic_(map_topic.empty() ? std::string(ah::kDefaultMapTopic) : std::move(map_topic)) {
   if (!rclcpp::ok()) {
     rclcpp::InitOptions init_options;
     init_options.set_domain_id(static_cast<size_t>(ros_domain_id_));
@@ -107,6 +116,7 @@ AhRosBridge::AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace,
         px4_links_.back().odom_sub.reset();
         px4_links_.back().status_sub.reset();
         px4_links_.back().gps_sub.reset();
+        px4_links_.back().map_sub.reset();
         px4_links_.back().node.reset();
         px4_links_.pop_back();
       }
@@ -169,10 +179,10 @@ void AhRosBridge::SetupPx4Subscriptions(std::size_t index) {
   const rclcpp::Node::SharedPtr px4_node = px4_links_[index].node;
   const auto LogResolved = [px4_node](const char* relative_topic) {
     try {
-      const std::string resolved = rclcpp::expand_topic_or_service_name(
-          relative_topic, px4_node->get_name(), px4_node->get_namespace(), false);
-      RCLCPP_INFO(px4_node->get_logger(), "PX4 subscribe %s -> %s (best_effort, volatile, keep_last)",
-                  relative_topic, resolved.c_str());
+      const std::string resolved =
+          rclcpp::expand_topic_or_service_name(relative_topic, px4_node->get_name(), px4_node->get_namespace(), false);
+      RCLCPP_INFO(px4_node->get_logger(), "PX4 subscribe %s -> %s (best_effort, volatile, keep_last)", relative_topic,
+                  resolved.c_str());
     } catch (const std::exception& ex) {
       RCLCPP_ERROR(px4_node->get_logger(), "PX4 topic %s did not resolve: %s", relative_topic, ex.what());
     }
@@ -191,9 +201,8 @@ void AhRosBridge::SetupPx4Subscriptions(std::size_t index) {
             if (!px4_links_[index].logged_odom) {
               px4_links_[index].logged_odom = true;
               RCLCPP_INFO(px4_links_[index].node->get_logger(),
-                          "PX4 odometry live N=%.2f E=%.2f D=%.2f heading=%.1f roll=%.1f pitch=%.1f",
-                          sample.north_m, sample.east_m, sample.down_m, sample.heading_deg, sample.roll_deg,
-                          sample.pitch_deg);
+                          "PX4 odometry live N=%.2f E=%.2f D=%.2f heading=%.1f roll=%.1f pitch=%.1f", sample.north_m,
+                          sample.east_m, sample.down_m, sample.heading_deg, sample.roll_deg, sample.pitch_deg);
             }
             if (hooks_.on_px4_odometry) {
               hooks_.on_px4_odometry(ns, sample);
@@ -247,8 +256,7 @@ void AhRosBridge::SetupPx4Subscriptions(std::size_t index) {
   try {
     LogResolved(ah_ros_names::Px4VehicleGpsTopic);
     px4_links_[index].gps_sub = px4_node->create_subscription<px4_msgs::msg::SensorGps>(
-        ah_ros_names::Px4VehicleGpsTopic, px4_qos,
-        [this, index, ns](const px4_msgs::msg::SensorGps::SharedPtr msg) {
+        ah_ros_names::Px4VehicleGpsTopic, px4_qos, [this, index, ns](const px4_msgs::msg::SensorGps::SharedPtr msg) {
           if (!msg || index >= px4_links_.size()) {
             return;
           }
@@ -272,6 +280,28 @@ void AhRosBridge::SetupPx4Subscriptions(std::size_t index) {
         });
   } catch (const std::exception& ex) {
     RCLCPP_ERROR(px4_node->get_logger(), "PX4 GPS subscribe failed: %s", ex.what());
+  }
+
+  // Per-vehicle map from slam_toolbox: relative topic, so /<vehicle namespace>/<map topic>.
+  try {
+    RCLCPP_INFO(px4_node->get_logger(), "map subscribe %s/%s (reliable, transient_local, keep_last 1)",
+                px4_node->get_namespace(), map_topic_.c_str());
+    px4_links_[index].map_sub = px4_node->create_subscription<nav_msgs::msg::OccupancyGrid>(
+        map_topic_, MapQos(), [this, index, ns](const nav_msgs::msg::OccupancyGrid::ConstSharedPtr msg) {
+          if (!msg || index >= px4_links_.size()) {
+            return;
+          }
+          if (!px4_links_[index].logged_map) {
+            px4_links_[index].logged_map = true;
+            RCLCPP_INFO(px4_links_[index].node->get_logger(), "map live %ux%u cells at %.3f m per cell",
+                        msg->info.width, msg->info.height, msg->info.resolution);
+          }
+          if (hooks_.on_map) {
+            hooks_.on_map(ns, msg);
+          }
+        });
+  } catch (const std::exception& ex) {
+    RCLCPP_ERROR(px4_node->get_logger(), "map subscribe failed: %s", ex.what());
   }
 }
 
@@ -297,6 +327,7 @@ AhRosBridge::~AhRosBridge() {
     link.odom_sub.reset();
     link.status_sub.reset();
     link.gps_sub.reset();
+    link.map_sub.reset();
     link.node.reset();
   }
   px4_links_.clear();

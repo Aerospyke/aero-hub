@@ -158,11 +158,27 @@ class Settings {
     Settings* MutableOwner() const { return const_cast<Settings*>(owner_); }
   };
 
+  /// Per-vehicle maps ([Map])
+  class MapSection {
+   public:
+    explicit MapSection(const Settings* owner) : owner_(owner) {}
+
+    /// Topic under each vehicle namespace, e.g. "map" gives /badger_twin_mark1_0/map.
+    [[nodiscard]] std::string Topic() const;
+    /// Shared frame all vehicle maps are placed in, e.g. "world".
+    [[nodiscard]] std::string WorldFrame() const;
+
+   private:
+    const Settings* owner_;
+  };
+
   [[nodiscard]] RosSection Ros() const { return RosSection(this); }
 
   [[nodiscard]] CameraSection Camera() const { return CameraSection(this); }
 
   [[nodiscard]] VehicleSection Vehicle() const { return VehicleSection(this); }
+
+  [[nodiscard]] MapSection Map() const { return MapSection(this); }
 
   [[nodiscard]] JsbSimSection JsbSim() const { return JsbSimSection(this); }
 

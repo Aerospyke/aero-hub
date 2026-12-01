@@ -35,6 +35,10 @@ constexpr DefaultEntry DefaultSettings[] = {
     // Vehicle/namespaces (comma list) is optional and wins when it has a name.
     {.path = "Vehicle/namespace", .value = kDefaultVehicleNamespace},
 
+    // Per-vehicle maps: /<vehicle namespace>/<topic>, all placed in world_frame.
+    {.path = "Map/topic", .value = kDefaultMapTopic},
+    {.path = "Map/world_frame", .value = kDefaultWorldFrame},
+
     {.path = "JSBSim/command_line/executable", .value = ""},
     {.path = "JSBSim/command_line/realtime", .value = "--realtime"},
     {.path = "JSBSim/command_line/aircraft", .value = "--aircraft=737"},
@@ -583,6 +587,14 @@ std::string Settings::VehicleSection::NamespaceName() const {
 
 void Settings::VehicleSection::SetNamespaceName(const std::string& value) const {
   MutableOwner()->Set({"Vehicle", "namespace"}, SanitizeNamespace(value));
+}
+
+std::string Settings::MapSection::Topic() const {
+  return SanitizeNamespace(owner_->Get({"Map", "topic"}, kDefaultMapTopic));
+}
+
+std::string Settings::MapSection::WorldFrame() const {
+  return SanitizeNamespace(owner_->Get({"Map", "world_frame"}, kDefaultWorldFrame));
 }
 
 }  // namespace ah

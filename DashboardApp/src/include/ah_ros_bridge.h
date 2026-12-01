@@ -10,6 +10,7 @@
 
 #include "ah_px4_sample.h"
 
+#include "nav_msgs/msg/occupancy_grid.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/compressed_image.hpp"
 #include "std_msgs/msg/string.hpp"
@@ -25,6 +26,8 @@ class AhRosBridge {
   using Px4OdometryCallback = std::function<void(const std::string& vehicle_namespace, AhPx4OdomSample sample)>;
   using Px4StatusCallback = std::function<void(const std::string& vehicle_namespace, AhPx4StatusSample sample)>;
   using Px4GpsCallback = std::function<void(const std::string& vehicle_namespace, AhPx4GpsSample sample)>;
+  using MapCallback =
+      std::function<void(const std::string& vehicle_namespace, nav_msgs::msg::OccupancyGrid::ConstSharedPtr map)>;
 
   struct Hooks {
     ExecutorStoppedCallback on_executor_stopped;
@@ -34,6 +37,7 @@ class AhRosBridge {
     Px4OdometryCallback on_px4_odometry;
     Px4StatusCallback on_px4_status;
     Px4GpsCallback on_px4_gps;
+    MapCallback on_map;
   };
 
   static constexpr std::uint8_t DefaultRosDomainId = 42;
@@ -49,9 +53,11 @@ class AhRosBridge {
   ///        the vehicle namespace the sample came from.
   /// @param video_topic CompressedImage topic for the Video panel ([Camera] video_topic).
   ///        Empty means the default relative ah/video/compressed.
+  /// @param map_topic OccupancyGrid topic under each vehicle namespace ([Map] topic)
+  ///        Empty means ah::kDefaultMapTopic
   explicit AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace = {},
-                       std::vector<std::string> vehicle_namespaces = {}, Hooks hooks = {},
-                       std::string video_topic = {});
+                       std::vector<std::string> vehicle_namespaces = {}, Hooks hooks = {}, std::string video_topic = {},
+                       std::string map_topic = {});
   ~AhRosBridge();
 
   AhRosBridge(const AhRosBridge&) = delete;
@@ -74,9 +80,12 @@ class AhRosBridge {
     rclcpp::SubscriptionBase::SharedPtr odom_sub;
     rclcpp::SubscriptionBase::SharedPtr status_sub;
     rclcpp::SubscriptionBase::SharedPtr gps_sub;
+    rclcpp::SubscriptionBase::SharedPtr map_sub;
+
     bool logged_odom = false;
     bool logged_status = false;
     bool logged_gps = false;
+    bool logged_map = false;
   };
 
   [[nodiscard]] static std::uint8_t SanitizeDomainId(std::uint8_t ros_domain_id);
@@ -88,6 +97,7 @@ class AhRosBridge {
   std::vector<std::string> vehicle_namespaces_;
   Hooks hooks_;
   std::string video_topic_;
+  std::string map_topic_;
   rclcpp::Node::SharedPtr node_;
   std::vector<Px4Link> px4_links_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr status_sub_;

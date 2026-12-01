@@ -19,5 +19,9 @@ std::string SanitizeNamespace(const std::string& raw_namespace_setting);
 
 /// Vehicle namespace used when no usable name is configured (the physical badger).
 inline constexpr const char* kDefaultVehicleNamespace = "badger_physical_mark1_0";
+/// Map topic for each vehicle is: /<vehicle namespace>/kDefaultMapTopic
+inline constexpr const char* kDefaultMapTopic = "map";
+/// Shared frame into which every vehicle's map is placed
+inline constexpr const char* kDefaultWorldFrame = "world";
 
 }  // namespace ah
