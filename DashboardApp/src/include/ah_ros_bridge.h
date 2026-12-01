@@ -8,12 +8,15 @@
 #include <thread>
 #include <vector>
 
+#include "ah_map_sample.h"
 #include "ah_px4_sample.h"
 
 #include "nav_msgs/msg/occupancy_grid.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/compressed_image.hpp"
 #include "std_msgs/msg/string.hpp"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
 
 /// Hosts the ah_dashboard rclcpp node and spins it on a background thread so
 /// the UI event loop stays free. Does not depend on Qt.
@@ -28,6 +31,7 @@ class AhRosBridge {
   using Px4GpsCallback = std::function<void(const std::string& vehicle_namespace, AhPx4GpsSample sample)>;
   using MapCallback =
       std::function<void(const std::string& vehicle_namespace, nav_msgs::msg::OccupancyGrid::ConstSharedPtr map)>;
+  using MapPoseCallback = std::function<void(const std::string& vehicle_namespace, AhMapPoseSample pose)>;
 
   struct Hooks {
     ExecutorStoppedCallback on_executor_stopped;
@@ -38,6 +42,7 @@ class AhRosBridge {
     Px4StatusCallback on_px4_status;
     Px4GpsCallback on_px4_gps;
     MapCallback on_map;
+    MapPoseCallback on_map_pose;
   };
 
   static constexpr std::uint8_t DefaultRosDomainId = 42;
@@ -55,9 +60,13 @@ class AhRosBridge {
   ///        Empty means the default relative ah/video/compressed.
   /// @param map_topic OccupancyGrid topic under each vehicle namespace ([Map] topic)
   ///        Empty means ah::kDefaultMapTopic
+  /// @param world_frame Shared TF frame the maps are placed in ([Map] world_frame)
+  ///        Empty means ah::kDefaultWorldFrame
+  /// @param map_frame Name of each vehicle's map frame without its namespace ([Map] frame)
+  ///        Empty means ah::kDefaultMapFrame
   explicit AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace = {},
                        std::vector<std::string> vehicle_namespaces = {}, Hooks hooks = {}, std::string video_topic = {},
-                       std::string map_topic = {});
+                       std::string map_topic = {}, std::string world_frame = {}, std::string map_frame = {});
   ~AhRosBridge();
 
   AhRosBridge(const AhRosBridge&) = delete;
@@ -91,6 +100,7 @@ class AhRosBridge {
   [[nodiscard]] static std::uint8_t SanitizeDomainId(std::uint8_t ros_domain_id);
   void SetupSubscriptions();
   void SetupPx4Subscriptions(std::size_t index);
+  void SetupMapPoseLookup();
 
   std::uint8_t ros_domain_id_;
   std::string ros_namespace_;
@@ -98,8 +108,17 @@ class AhRosBridge {
   Hooks hooks_;
   std::string video_topic_;
   std::string map_topic_;
+
+  std::string world_frame_;
+  std::string map_frame_;
+
   rclcpp::Node::SharedPtr node_;
   std::vector<Px4Link> px4_links_;
+
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+  rclcpp::TimerBase::SharedPtr map_pose_timer_;
+
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr status_sub_;
   rclcpp::Subscription<sensor_msgs::msg::CompressedImage>::SharedPtr video_sub_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr detections_sub_;

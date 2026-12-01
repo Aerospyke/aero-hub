@@ -4,6 +4,7 @@
 #include "ah_ros_names.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <iostream>
 #include <utility>
@@ -12,6 +13,7 @@
 #include <rclcpp/init_options.hpp>
 #include <rclcpp/qos.hpp>
 
+#include "geometry_msgs/msg/quaternion.hpp"
 #include "px4_msgs/msg/sensor_gps.hpp"
 #include "px4_msgs/msg/vehicle_odometry.hpp"
 #include "px4_msgs/msg/vehicle_status.hpp"
@@ -61,6 +63,15 @@ rclcpp::QoS MapQos() {
   return qos;
 }
 
+/// How often each vehicle's map frame is looked up in the world frame.
+constexpr std::chrono::seconds MapPoseLookupPeriod{1};
+
+/// Rotation about the vertical axis of a quaternion, in radians.
+double YawFromQuaternion(const geometry_msgs::msg::Quaternion& quaternion) {
+  return std::atan2(2.0 * (quaternion.w * quaternion.z + quaternion.x * quaternion.y),
+                    1.0 - 2.0 * (quaternion.y * quaternion.y + quaternion.z * quaternion.z));
+}
+
 std::vector<std::string> NormalizeVehicleNamespaces(std::vector<std::string> raw) {
   std::vector<std::string> names;
   names.reserve(raw.size());
@@ -81,13 +92,15 @@ std::vector<std::string> NormalizeVehicleNamespaces(std::vector<std::string> raw
 
 AhRosBridge::AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace,
                          std::vector<std::string> vehicle_namespaces, Hooks hooks, std::string video_topic,
-                         std::string map_topic)
+                         std::string map_topic, std::string world_frame, std::string map_frame)
     : ros_domain_id_(SanitizeDomainId(ros_domain_id)),
       ros_namespace_(ah::SanitizeNamespace(std::move(ros_namespace))),
       vehicle_namespaces_(NormalizeVehicleNamespaces(std::move(vehicle_namespaces))),
       hooks_(std::move(hooks)),
       video_topic_(video_topic.empty() ? std::string(ah_ros_names::VideoCompressedTopic) : std::move(video_topic)),
-      map_topic_(map_topic.empty() ? std::string(ah::kDefaultMapTopic) : std::move(map_topic)) {
+      map_topic_(map_topic.empty() ? std::string(ah::kDefaultMapTopic) : std::move(map_topic)),
+      world_frame_(world_frame.empty() ? std::string(ah::kDefaultWorldFrame) : std::move(world_frame)),
+      map_frame_(map_frame.empty() ? std::string(ah::kDefaultMapFrame) : std::move(map_frame)) {
   if (!rclcpp::ok()) {
     rclcpp::InitOptions init_options;
     init_options.set_domain_id(static_cast<size_t>(ros_domain_id_));
@@ -98,6 +111,7 @@ AhRosBridge::AhRosBridge(std::uint8_t ros_domain_id, std::string ros_namespace,
   node_ = std::make_shared<rclcpp::Node>("ah_dashboard", ros_namespace_);
 
   SetupSubscriptions();
+  SetupMapPoseLookup();
 
   executor_ = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
   executor_->add_node(node_);
@@ -312,6 +326,32 @@ void AhRosBridge::SetupPx4Subscriptions(std::size_t index) {
   }
 }
 
+// Looks up where each vehicle's map frame sits in the world frame. The transform comes from /tf
+// (a static transform publisher in the run script), so a vehicle without one is retried every tick.
+void AhRosBridge::SetupMapPoseLookup() {
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(node_->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_, node_, false);
+  map_pose_timer_ = node_->create_wall_timer(MapPoseLookupPeriod, [this]() {
+    if (!hooks_.on_map_pose) {
+      return;
+    }
+    for (const std::string& ns : vehicle_namespaces_) {
+      const std::string map_frame = ns + ah::kFrameSeparator + map_frame_;
+      try {
+        const geometry_msgs::msg::TransformStamped transform =
+            tf_buffer_->lookupTransform(world_frame_, map_frame, tf2::TimePointZero);
+        AhMapPoseSample pose;
+        pose.x_m = transform.transform.translation.x;
+        pose.y_m = transform.transform.translation.y;
+        pose.yaw_rad = YawFromQuaternion(transform.transform.rotation);
+        hooks_.on_map_pose(ns, pose);
+      } catch (const tf2::TransformException&) {
+        // This vehicle's map frame is not published yet, so try again on the next tick.
+      }
+    }
+  });
+}
+
 AhRosBridge::~AhRosBridge() {
   if (executor_) {
     executor_->cancel();
@@ -330,6 +370,9 @@ AhRosBridge::~AhRosBridge() {
   status_sub_.reset();
   video_sub_.reset();
   detections_sub_.reset();
+  map_pose_timer_.reset();
+  tf_listener_.reset();
+  tf_buffer_.reset();
   for (Px4Link& link : px4_links_) {
     link.odom_sub.reset();
     link.status_sub.reset();

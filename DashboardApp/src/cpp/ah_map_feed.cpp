@@ -68,6 +68,20 @@ void AhMapFeed::ApplyMap(const AhMapSample& sample) {
   emit MapChanged();
 }
 
+void AhMapFeed::ApplyPose(const AhMapPoseSample& pose) {
+  // The same transform arrives every second, so only tell QML when it actually changes.
+  if (has_pose_ && pose.x_m == pose_.x_m && pose.y_m == pose_.y_m && pose.yaw_rad == pose_.yaw_rad) {
+    return;
+  }
+  pose_ = pose;
+  if (!has_pose_) {
+    has_pose_ = true;
+    qInfo("AhMapFeed %s: map frame is in the world at x %.2f m, y %.2f m, yaw %.1f degrees",
+          qPrintable(vehicle_namespace_), pose.x_m, pose.y_m, qRadiansToDegrees(pose.yaw_rad));
+  }
+  emit PoseChanged();
+}
+
 AhMapImageProvider::AhMapImageProvider(const QList<AhMapFeed*>& feeds)
     : QQuickImageProvider(QQuickImageProvider::Image) {
   for (AhMapFeed* feed : feeds) {

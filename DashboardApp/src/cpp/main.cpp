@@ -164,6 +164,15 @@ int main(int argument_count, char* argument_values[]) {
     QMetaObject::invokeMethod(feed, [feed, sample]() { feed->ApplyMap(sample); }, Qt::QueuedConnection);
   };
 
+  hooks.on_map_pose = [map_by_namespace](const std::string& vehicle_namespace, AhMapPoseSample pose) {
+    const auto iterator = map_by_namespace.find(vehicle_namespace);
+    if (iterator == map_by_namespace.end()) {
+      return;
+    }
+    AhMapFeed* feed = iterator->second;
+    QMetaObject::invokeMethod(feed, [feed, pose]() { feed->ApplyPose(pose); }, Qt::QueuedConnection);
+  };
+
   std::vector<std::string> vehicle_namespaces;
   vehicle_namespaces.reserve(px4_vehicles.size());
   for (const QString& name : vehicle_names) {
@@ -171,7 +180,8 @@ int main(int argument_count, char* argument_values[]) {
   }
   const AhRosBridge RosBridge(app_settings.RosDomainId(), app_settings.RosNamespace().toStdString(),
                               std::move(vehicle_namespaces), std::move(hooks),
-                              app_settings.Core().GetPath("Camera/video_topic"), app_settings.Core().Map().Topic());
+                              app_settings.Core().GetPath("Camera/video_topic"), app_settings.Core().Map().Topic(),
+                              app_settings.Core().Map().WorldFrame(), app_settings.Core().Map().Frame());
   auto* track_controller = new AhTrackController(RosBridge.Node(), QCoreApplication::instance());
   auto* camera_controller = new AhCameraController(RosBridge.Node(), QCoreApplication::instance());
   auto* yolo_controller = new AhYoloController(RosBridge.Node(), QCoreApplication::instance());

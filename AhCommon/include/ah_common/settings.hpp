@@ -167,6 +167,8 @@ class Settings {
     [[nodiscard]] std::string Topic() const;
     /// Shared frame all vehicle maps are placed in, e.g. "world".
     [[nodiscard]] std::string WorldFrame() const;
+    /// Name of a vehicle's map frame without its vehicle namespace, e.g. "map" gives badger_twin_mark1_0/map.
+    [[nodiscard]] std::string Frame() const;
 
    private:
     const Settings* owner_;

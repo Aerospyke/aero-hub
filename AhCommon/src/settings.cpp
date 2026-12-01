@@ -38,6 +38,7 @@ constexpr DefaultEntry DefaultSettings[] = {
     // Per-vehicle maps: /<vehicle namespace>/<topic>, all placed in world_frame.
     {.path = "Map/topic", .value = kDefaultMapTopic},
     {.path = "Map/world_frame", .value = kDefaultWorldFrame},
+    {.path = "Map/frame", .value = kDefaultMapFrame},
 
     {.path = "JSBSim/command_line/executable", .value = ""},
     {.path = "JSBSim/command_line/realtime", .value = "--realtime"},
@@ -595,6 +596,10 @@ std::string Settings::MapSection::Topic() const {
 
 std::string Settings::MapSection::WorldFrame() const {
   return SanitizeNamespace(owner_->Get({"Map", "world_frame"}, kDefaultWorldFrame));
+}
+
+std::string Settings::MapSection::Frame() const {
+  return SanitizeNamespace(owner_->Get({"Map", "frame"}, kDefaultMapFrame));
 }
 
 }  // namespace ah

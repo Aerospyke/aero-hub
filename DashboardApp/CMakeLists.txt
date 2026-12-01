@@ -3,6 +3,7 @@ find_package(std_msgs REQUIRED) # /ah/system/status is std_msgs/String (JSON)
 find_package(sensor_msgs REQUIRED) # /ah/video/compressed is sensor_msgs/CompressedImage
 find_package(std_srvs REQUIRED) # /ah/tracking/stop|cancel
 find_package(nav_msgs REQUIRED) # /<vehicle namespace>/map is of type nav_msgs/OccupancyGrid (slam_toolbox)
+find_package(tf2_ros REQUIRED) # used for world to <vehicle namespace>/map transforms
 
 # Local colcon install (ah_msgs StartTracking.srv) — build ros/ first if missing
 list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/ros/install")
@@ -79,6 +80,7 @@ set(LINKED_LIBRARIES_NON_QT
         ${std_msgs_TARGETS}
         ${sensor_msgs_TARGETS}
         ${nav_msgs_TARGETS}
+        ${tf2_ros_TARGETS}
         ${std_srvs_TARGETS}
         ${ah_msgs_TARGETS}
         ${px4_msgs_TARGETS}

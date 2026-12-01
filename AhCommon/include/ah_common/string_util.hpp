@@ -23,5 +23,9 @@ inline constexpr const char* kDefaultVehicleNamespace = "badger_physical_mark1_0
 inline constexpr const char* kDefaultMapTopic = "map";
 /// Shared frame into which every vehicle's map is placed
 inline constexpr const char* kDefaultWorldFrame = "world";
+/// Frame of each vehicle's map is: <vehicle namespace>/kDefaultMapFrame (see ah_mapping)
+inline constexpr const char* kDefaultMapFrame = "map";
+/// Separates the vehicle namespace from the frame name in a TF frame id
+inline constexpr char kFrameSeparator = '/';
 
 }  // namespace ah

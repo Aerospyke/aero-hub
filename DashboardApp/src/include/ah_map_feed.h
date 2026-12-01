@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QQuickImageProvider>
 #include <QString>
+#include <QtMath>
 
 #include "ah_map_sample.h"
 
@@ -22,6 +23,10 @@ class AhMapFeed final : public QObject {
   Q_PROPERTY(double resolution READ Resolution NOTIFY MapChanged)
   Q_PROPERTY(double originX READ OriginX NOTIFY MapChanged)
   Q_PROPERTY(double originY READ OriginY NOTIFY MapChanged)
+  Q_PROPERTY(bool hasPose READ HasPose NOTIFY PoseChanged)
+  Q_PROPERTY(double poseX READ PoseX NOTIFY PoseChanged)
+  Q_PROPERTY(double poseY READ PoseY NOTIFY PoseChanged)
+  Q_PROPERTY(double poseYawDegrees READ PoseYawDegrees NOTIFY PoseChanged)
 
  public:
   explicit AhMapFeed(QString vehicle_namespace, QObject* parent = nullptr);
@@ -42,14 +47,24 @@ class AhMapFeed final : public QObject {
 
   [[nodiscard]] double OriginY() const { return origin_y_m_; }
 
+  [[nodiscard]] bool HasPose() const { return has_pose_; }
+
+  [[nodiscard]] double PoseX() const { return pose_.x_m; }
+
+  [[nodiscard]] double PoseY() const { return pose_.y_m; }
+
+  [[nodiscard]] double PoseYawDegrees() const { return qRadiansToDegrees(pose_.yaw_rad); }
+
   /// Thread-safe copy of the latest picture (for the image provider)
   [[nodiscard]] QImage CopyMap() const;
 
  public slots:
   void ApplyMap(const AhMapSample& sample);
+  void ApplyPose(const AhMapPoseSample& pose);
 
  signals:
   void MapChanged();
+  void PoseChanged();
 
  private:
   QString vehicle_namespace_;
@@ -62,6 +77,8 @@ class AhMapFeed final : public QObject {
   double resolution_m_ = 0.0;
   double origin_x_m_ = 0.0;
   double origin_y_m_ = 0.0;
+  bool has_pose_ = false;
+  AhMapPoseSample pose_;
 };
 
 /// Serves every vehicle's map to QML Image items. The id is "<vehicle namespace>/<mapId>"

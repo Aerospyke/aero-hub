@@ -18,3 +18,10 @@ struct AhMapSample {
   /// Row-major, row 0 at the lowest y. -1 is unknown, 0 to 100 is occupancy percent.
   std::vector<std::int8_t> cells;
 };
+
+/// Where a vehicle's map frame sits in the shared world frame, from tf2
+struct AhMapPoseSample {
+  double x_m = 0.0;
+  double y_m = 0.0;
+  double yaw_rad = 0.0;
+};
