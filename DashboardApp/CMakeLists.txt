@@ -48,6 +48,7 @@ set(APPLICATION_SOURCE_FILES
         src/cpp/ah_detections_model.cpp
         src/cpp/ah_yolo_controller.cpp
         src/cpp/ah_px4_telemetry.cpp
+        src/cpp/ah_map_feed.cpp
 )
 
 set(APPLICATION_HEADER_FILES
@@ -63,12 +64,14 @@ set(APPLICATION_HEADER_FILES
         src/include/ah_yolo_controller.h
         src/include/ah_px4_sample.h
         src/include/ah_px4_telemetry.h
+        src/include/ah_map_sample.h
+        src/include/ah_map_feed.h
 )
 
 set(APPLICATION_INCLUDE_DIRECTORIES
         src/include)
 
-# RoboStack / plain CMake: rclcpp + msgs + CPython (for generator_py typesupport)
+# RoboStack / plain CMake: rclcpp + msgs + CPython (for generator_py type support)
 set(LINKED_LIBRARIES_NON_QT
         QmlFlightInstruments
         AhCommon::ah_common

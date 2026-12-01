@@ -17,6 +17,7 @@
 
 #include "ah_camera_controller.h"
 #include "ah_detections_model.h"
+#include "ah_map_feed.h"
 #include "ah_px4_telemetry.h"
 #include "ah_ros_bridge.h"
 #include "ah_settings.h"
@@ -83,10 +84,17 @@ int main(int argument_count, char* argument_values[]) {
   std::vector<AhPx4Telemetry*> px4_vehicles;
   px4_vehicles.reserve(static_cast<size_t>(vehicle_names.size()));
   std::unordered_map<std::string, AhPx4Telemetry*> px4_by_namespace;
+
+  QList<AhMapFeed*> map_feeds;
+  std::unordered_map<std::string, AhMapFeed*> map_by_namespace;
+
   for (const QString& name : vehicle_names) {
     auto* vehicle = new AhPx4Telemetry(name, QCoreApplication::instance());
     px4_vehicles.push_back(vehicle);
     px4_by_namespace.emplace(name.toStdString(), vehicle);
+    auto* map_feed = new AhMapFeed(name, QCoreApplication::instance());
+    map_feeds.push_back(map_feed);
+    map_by_namespace.emplace(name.toStdString(), map_feed);
   }
   AhPx4Telemetry* px4_vehicle = px4_vehicles.front();
 
@@ -139,6 +147,23 @@ int main(int argument_count, char* argument_values[]) {
     QMetaObject::invokeMethod(vehicle, [vehicle, sample]() { vehicle->ApplyGps(sample); }, Qt::QueuedConnection);
   };
 
+  hooks.on_map = [map_by_namespace](const std::string& vehicle_namespace,
+                                    nav_msgs::msg::OccupancyGrid::ConstSharedPtr message) {
+    const auto iterator = map_by_namespace.find(vehicle_namespace);
+    if (iterator == map_by_namespace.end() || !message) {
+      return;
+    }
+    AhMapFeed* feed = iterator->second;
+    AhMapSample sample;
+    sample.width_cells = static_cast<int>(message->info.width);
+    sample.height_cells = static_cast<int>(message->info.height);
+    sample.resolution_m = message->info.resolution;
+    sample.origin_x_m = message->info.origin.position.x;
+    sample.origin_y_m = message->info.origin.position.y;
+    sample.cells = message->data;
+    QMetaObject::invokeMethod(feed, [feed, sample]() { feed->ApplyMap(sample); }, Qt::QueuedConnection);
+  };
+
   std::vector<std::string> vehicle_namespaces;
   vehicle_namespaces.reserve(px4_vehicles.size());
   for (const QString& name : vehicle_names) {
@@ -153,6 +178,7 @@ int main(int argument_count, char* argument_values[]) {
 
   QQmlApplicationEngine engine;
   engine.addImageProvider(QStringLiteral("ahvideo"), new AhVideoImageProvider(video_feed));
+  engine.addImageProvider(QStringLiteral("ahmap"), new AhMapImageProvider(map_feeds));
 
   QQmlComponent theme_component(&engine, QUrl(QStringLiteral("qrc:/qml/AeroHubTheme.qml")));
   QObject* theme_object = theme_component.create();
@@ -191,6 +217,13 @@ int main(int argument_count, char* argument_values[]) {
     px4_vehicle_list.append(QVariant::fromValue(static_cast<QObject*>(vehicle)));
   }
   engine.rootContext()->setContextProperty("px4Vehicles", px4_vehicle_list);
+
+  QVariantList map_feed_list;
+  for (AhMapFeed* feed : map_feeds) {
+    map_feed_list.append(QVariant::fromValue(static_cast<QObject*>(feed)));
+  }
+  engine.rootContext()->setContextProperty("mapFeeds", map_feed_list);
+
   // First ini entry. Hub and any panel that still binds one vehicle keep working.
   engine.rootContext()->setContextProperty("px4Vehicle", px4_vehicle);
   engine.load(RootUrl);
